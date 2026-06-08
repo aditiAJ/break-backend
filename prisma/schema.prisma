@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+enum Occupation {
+  STUDENT
+  WORKING_PROFESSIONAL
+  FREELANCER
+  FOUNDER
+  OTHER
+}
+
+enum HeardFrom {
+  INSTAGRAM
+  WHATSAPP
+  FRIEND
+  COLLEGE
+  STARTUP_COMMUNITY
+  LINKEDIN
+  OTHER
+}
+
+enum BugStatus {
+  PENDING_REVIEW
+  VALIDATED
+  DUPLICATE
+  REJECTED
+  NEEDS_MORE_INFO
+}
+
+enum BugCategory {
+  LAUNCH_BLOCKER
+  CRITICAL
+  MEDIUM
+  LOW
+  UX
+  NEW_FEATURE
+}
+
+model Participant {
+  id                String        @id @default(uuid())
+  name              String
+  email             String        @unique
+  phone             String // normalized canonical digits; also the login password basis
+  passwordHash      String // bcrypt(normalizedPhone)
+  city              String
+  occupation        Occupation
+  heardFrom         HeardFrom
+  amount            Int           @default(14900) // paise
+  paymentStatus     PaymentStatus @default(PENDING)
+  razorpayOrderId   String?       @unique
+  razorpayPaymentId String?
+  participantCode   String?       @unique // e.g. BAT-001, assigned on PAID
+  checkedIn         Boolean       @default(false)
+  checkedInAt       DateTime?
+  bugs              BugReport[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([paymentStatus])
+}
+
+model Marshal {
+  id           String      @id @default(uuid())
+  name         String
+  email        String      @unique
+  passwordHash String
+  reviews      BugReport[] @relation("MarshalReviews")
+  createdAt    DateTime    @default(now())
+}
+
+model BugReport {
+  id                 String       @id @default(uuid())
+  participant        Participant  @relation(fields: [participantId], references: [id])
+  participantId      String
+  module             String
+  title              String
+  stepsToReproduce   String
+  expectedBehavior   String
+  actualBehavior     String
+  screenshotUrl      String
+  screenRecordingUrl String?
+  status             BugStatus    @default(PENDING_REVIEW)
+  category           BugCategory? // null until reviewed
+  pointsAwarded      Int          @default(0) // SERVER-DERIVED from category only
+  marshalNotes       String?
+  duplicateOfId      String?
+  reviewedBy         Marshal?     @relation("MarshalReviews", fields: [reviewedById], references: [id])
+  reviewedById       String?
+  reviewedAt         DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@index([participantId])
+  @@index([status])
+  @@index([category])
+}
+
+model EventSettings {
+  id               String   @id @default(uuid())
+  eventName        String   @default("Genda Phool Break-A-Thon")
+  eventDate        String?
+  eventTime        String?
+  venue            String?
+  registrationOpen Boolean  @default(true)
+  eventStarted     Boolean  @default(false)
+  updatedAt        DateTime @updatedAt
+}
